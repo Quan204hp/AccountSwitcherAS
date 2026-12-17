@@ -1,0 +1,8 @@
+Package: com.accountswitcher.as
+Name: Account Switcher AS
+Version: 1.1.0
+Architecture: iphoneos-arm
+Description: Per-app floating account organizer with Keychain-backed password storage.
+Maintainer: Account Switcher AS
+Author: Account Switcher AS
+Section: Tweaks
