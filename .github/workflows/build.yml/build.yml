@@ -1,59 +1,63 @@
 name: Build Account Switcher AS
 
-‘on’:
-workflow_dispatch:
-push:
-branches:
-- main
+'on':
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
-build:
-runs-on: macos-14
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-steps:
-  - name: Checkout source
-    uses: actions/checkout@v4
-  - name: Install build tools
-    run: |
-      brew update
-      brew install ldid dpkg xz
-  - name: Install Theos
-    run: |
-      git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
-      echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-      git clone --depth 1 https://github.com/theos/sdks.git "$HOME/sdks"
-      mkdir -p "$HOME/theos/sdks"
-      SDK_PATH=$(find "$HOME/sdks" -maxdepth 1 -type d -name 'iPhoneOS*.sdk' | sort -V | tail -n 1)
-      if [ -z "$SDK_PATH" ]; then
-        echo "Không tìm thấy iPhoneOS SDK"
-        exit 1
-      fi
-      cp -R "$SDK_PATH" "$HOME/theos/sdks/"
-  - name: Build package
-    run: |
-      export THEOS="$HOME/theos"
-      make clean
-      make package
-  - name: Extract dylib
-    run: |
-      mkdir -p artifacts
-      DEB_FILE=$(find packages -maxdepth 1 -name '*.deb' | head -n 1)
-      if [ -z "$DEB_FILE" ]; then
-        echo "Không tìm thấy file DEB"
-        exit 1
-      fi
-      cp "$DEB_FILE" artifacts/
-      mkdir -p extracted
-      dpkg-deb -x "$DEB_FILE" extracted
-      find extracted -name '*.dylib' -exec cp {} artifacts/ \;
-      if ! find artifacts -name '*.dylib' | grep -q .; then
-        echo "Không tìm thấy file dylib trong package"
-        exit 1
-      fi
-      ls -lh artifacts/
-  - name: Upload build files
-    uses: actions/upload-artifact@v4
-    with:
-      name: AccountSwitcherAS-build
-      path: artifacts/*
-      if-no-files-found: error
+      - name: Install build tools
+        run: |
+          brew update
+          brew install ldid dpkg xz
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          git clone --depth 1 https://github.com/theos/sdks.git "$HOME/sdks"
+          mkdir -p "$HOME/theos/sdks"
+          SDK_PATH=$(find "$HOME/sdks" -maxdepth 1 -type d -name 'iPhoneOS*.sdk' | sort -V | tail -n 1)
+          if [ -z "$SDK_PATH" ]; then
+            echo "iPhoneOS SDK not found"
+            exit 1
+          fi
+          cp -R "$SDK_PATH" "$HOME/theos/sdks/"
+
+      - name: Build package
+        run: |
+          export THEOS="$HOME/theos"
+          make clean
+          make package
+
+      - name: Extract dylib
+        run: |
+          mkdir -p artifacts
+          DEB_FILE=$(find packages -maxdepth 1 -name '*.deb' | head -n 1)
+          if [ -z "$DEB_FILE" ]; then
+            echo "No DEB package found"
+            exit 1
+          fi
+          cp "$DEB_FILE" artifacts/
+          mkdir -p extracted
+          dpkg-deb -x "$DEB_FILE" extracted
+          find extracted -name '*.dylib' -exec cp {} artifacts/ \;
+          if ! find artifacts -name '*.dylib' -print -quit | grep -q .; then
+            echo "No dylib found in package"
+            exit 1
+          fi
+          ls -lh artifacts/
+
+      - name: Upload build files
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccountSwitcherAS-build
+          path: artifacts/*
+          if-no-files-found: error
